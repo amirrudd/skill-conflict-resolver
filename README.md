@@ -41,22 +41,76 @@ Ask Claude:
 
 It also runs proactively when you install a new skill that resembles an existing one.
 
-## Example output
+## How it runs
+
+There is no script. The skill is a set of instructions Claude follows: it reads every `SKILL.md` in your skill locations, compares them, scores them, and reports back. All the intelligence is in the reasoning — that's what lets it catch trigger-description overlap, not just names.
+
+## Example: real run against a small setup
+
+**Setup** — 3 local skills, 3 plugin skills:
+
+```
+~/.claude/skills/
+├── pr-review/         (blinq-android specific: AGENTS.md, Compose, Gradle)
+├── make-ticket/       (create a ticket, log a bug, file an issue)
+└── standup-notes/     (standup notes from yesterday's commits)
+
+~/.claude/plugins/marketplaces/acme-plugins/devtools/skills/
+├── pr-review/         (generic PR review)
+├── linear-issue/      (create a ticket, make a Linear issue, log a bug)
+└── deploy-check/      (pre-deploy checklist)
+```
+
+**Prompt to Claude:** `check skill conflicts`
+
+**Output:**
 
 ```
 SKILL CONFLICT CHECK
-Local: 14 skills | Plugin: 6 skills
+Local: 3 skills | Plugin: 3 skills
 
 NAME CONFLICTS
-  pr-review — exact match, 2 locations → keep local (tuned to your repo), remove plugin copy
+  pr-review — exact match, 2 locations
+    Local:  ~/.claude/skills/pr-review/
+    Plugin: ~/.claude/plugins/marketplaces/acme-plugins/devtools/skills/pr-review/
+
+  Verdict: Clear winner — keep local.
+  Why: Local skill is tuned to your setup (mentions blinq-android,
+  AGENTS.md, Compose, Gradle). Plugin version is generic.
+
+  To remove the plugin copy:
+    /plugin uninstall devtools
+  Or, if you use other skills from that plugin, keep it and
+  narrow the local skill's description so it wins on match.
+
+  Confirm before I do anything.
 
 TRIGGER OVERLAP
-  make-ticket ~ linear-issue — both trigger on "create a ticket" → close call, choose one
+  make-ticket (local) ~ linear-issue (plugin)
+  Both claim triggers: "create a ticket", "log a bug"
+
+  Verdict: Close call — you choose.
+
+  make-ticket   → generic wording, local, you wrote it
+  linear-issue  → names Linear explicitly, plugin, more specific tool
+
+  Options:
+    A) Keep linear-issue, remove make-ticket
+       (you use Linear, and the more specific description wins matches)
+    B) Keep make-ticket, disable linear-issue
+    C) Keep both — rewrite make-ticket's description to something
+       distinct (e.g. "quick internal task note", not Linear)
+
+  Which do you want?
 
 NO ACTION NEEDED
-  ticket-creator ~ start-ticket — different jobs, cleared
+  standup-notes, deploy-check — no overlap.
 ```
 
-## License
+The user picks an option. Only then does the skill run the removal command.
 
-MIT — see [LICENSE](LICENSE).
+## What you get
+
+- Fewer surprises. When the agent uses the "wrong" skill, you'll know why.
+- Skills that stay clean as your collection grows.
+- Explicit boundaries between overlapping skills, instead of silent competition.
